@@ -72,6 +72,12 @@ main{flex:1;padding:22px 20px 120px}
 .editcard{display:flex;flex-direction:column;gap:12px}
 .editcard[hidden]{display:none}
 .editcard input{background:var(--surface2)}
+.recsection{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
+.recrow{display:flex;gap:8px}
+.rfld{flex:1;display:flex;flex-direction:column;gap:5px}
+.rfld span{color:var(--dim);font-size:12px;font-weight:600}
+.rfld input{width:100%;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:11px 10px;color:var(--ink);font:700 15px Inter;text-align:center}
+.rfld input:focus{outline:none;border-color:var(--mint)}
 .qrsection{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
 .qrbtns{display:flex;gap:8px}
 .qract{flex:1;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px;font:700 14px Inter;cursor:pointer}
@@ -358,7 +364,7 @@ main{flex:1;padding:22px 20px 120px}
 
     <div id="h-history">
       <div class="mnav"><button aria-label="Previous month">‹</button><div class="mt"><h2 id="hMonthNav">December 2026</h2></div><button aria-label="Next month">›</button></div>
-      <p class="mrec">1 record</p>
+      <p class="mrec" id="mrec">1 record</p>
       <div class="dm"><div class="wrap"><button aria-selected="true">Day</button><button aria-selected="false">Month</button></div></div>
       <div class="daystrip" id="daystrip"></div>
       <div class="reccard">
@@ -368,11 +374,11 @@ main{flex:1;padding:22px 20px 120px}
     </div>
 
     <div id="h-analytics" style="display:none">
-      <div class="bigring"><div><div class="n">1</div><div class="l">record</div></div></div>
+      <div class="bigring"><div><div class="n" id="ringN">1</div><div class="l" id="ringL">record</div></div></div>
       <div class="brk">
-        <div><div class="n">0</div><div class="lab"><span class="d" style="background:var(--violet)"></span>Cleared</div><div class="pct">0%</div></div>
-        <div><div class="n">1</div><div class="lab"><span class="d" style="background:var(--dim)"></span>Not yet cleared</div><div class="pct">100%</div></div>
-        <div><div class="n">0</div><div class="lab"><span class="d" style="background:var(--amber)"></span>Revoked</div><div class="pct">0%</div></div>
+        <div><div class="n" id="cClr">0</div><div class="lab"><span class="d" style="background:var(--violet)"></span>Cleared</div><div class="pct" id="pClr">0%</div></div>
+        <div><div class="n" id="cNot">1</div><div class="lab"><span class="d" style="background:var(--dim)"></span>Not yet cleared</div><div class="pct" id="pNot">100%</div></div>
+        <div><div class="n" id="cRev">0</div><div class="lab"><span class="d" style="background:var(--amber)"></span>Revoked</div><div class="pct" id="pRev">0%</div></div>
       </div>
       <div class="divider"></div>
       <div class="cal-h"><h2 id="hCalMonth">December 2026</h2><p>Days with a cleared record</p></div>
@@ -456,6 +462,11 @@ main{flex:1;padding:22px 20px 120px}
     <div class="panelrow"><span class="plabel">Date</span>
       <button class="datebtn" id="dateBtn" aria-haspopup="dialog" aria-label="Pick a date"><span>📅</span><span class="v" id="dateVal">Mon, 7 Dec</span><span class="caret">▾</span></button>
     </div>
+    <div class="recsection">
+      <span class="plabel">History records</span>
+      <div class="recrow"><label class="rfld"><span>Total</span><input id="rTotal" type="number" min="0" max="999" value="1"></label><label class="rfld"><span>Cleared</span><input id="rClr" type="number" min="0" max="999" value="0"></label><label class="rfld"><span>Revoked</span><input id="rRev" type="number" min="0" max="999" value="0"></label></div>
+      <div class="qrstatus" id="recNote">Not yet cleared is worked out automatically.</div>
+    </div>
     <div class="qrsection">
       <span class="plabel">Your real QR pass</span>
       <div class="qrbtns">
@@ -522,13 +533,23 @@ window.nsub=(w,b)=>{$$("#v-news .seg button").forEach(x=>x.setAttribute("aria-se
 window.markRead=()=>{$$("#newslist .narticle").forEach(a=>{a.classList.remove("unread");a.dataset.r="read"})};
 $(".refresh").onclick=()=>{const t=$("#toast");t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
 
-// history day strip (Dec 2026: 1=Tue ... 7=Mon)
+// history day strip — tracks the selected date (rebuilt per month, clickable)
 const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const ds=$("#daystrip");
-for(let d=1;d<=12;d++){const wd=DOW[new Date(2026,11,d).getDay()];const sel=d===7;
-  const el=document.createElement("div");el.className="daychip"+(sel?" sel":"");
-  el.innerHTML=`<div class="wd">${wd}</div><div class="dd">${d}</div><div class="mk"></div>`;ds.appendChild(el);}
-setTimeout(()=>{const s=ds.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"center"})},60);
+let stripMonthKey=null, stripDay=null;
+function buildStrip(y,m){
+  ds.innerHTML="";const dim=new Date(y,m+1,0).getDate();
+  for(let d=1;d<=dim;d++){const wd=DOW[new Date(y,m,d).getDay()];
+    const el=document.createElement("div");el.className="daychip";el.dataset.d=d;
+    el.innerHTML=`<div class="wd">${wd}</div><div class="dd">${d}</div><div class="mk"></div>`;
+    el.onclick=()=>{selDate=new Date(y,m,d);apply();};
+    ds.appendChild(el);} }
+function syncStrip(){
+  const y=selDate.getFullYear(),m=selDate.getMonth(),d=selDate.getDate(),key=y+"-"+m;
+  if(key!==stripMonthKey){buildStrip(y,m);stripMonthKey=key;stripDay=null;}
+  ds.querySelectorAll(".daychip").forEach(c=>c.classList.toggle("sel",+c.dataset.d===d));
+  if(d!==stripDay){const s=ds.querySelector(".daychip.sel");if(s)s.scrollIntoView({block:"nearest",inline:"center"});stripDay=d;}
+}
 
 // analytics calendar (Dec 2026 starts Tue)
 const cal=$("#cal");
@@ -579,6 +600,7 @@ function apply(){const date=fmt(selDate);
   $("#nowCalling").textContent="Now calling 1 to "+num;
   $("#checkNum").textContent="Number "+num+", on time";
   $("#hRecSub").textContent=date+" • 6:28 AM • #"+num;
+  syncStrip();
   drawQR();
 }
 $("#numDown").onclick=()=>{num=Math.max(1,num-1);apply()};
@@ -609,6 +631,24 @@ $("#iName").oninput=e=>{D.name=e.target.value;details()};
 $("#iState").oninput=e=>{D.state=e.target.value;details()};
 $("#iMonth").oninput=e=>{D.monthYear=e.target.value;details()};
 $("#iType").oninput=e=>{D.ctype=e.target.value;details()};
+
+// editable history record counts (Total / Cleared / Revoked; Not-yet-cleared derived)
+let R={total:1,clr:0,rev:0};
+const pct=(v,t)=>t>0?Math.round(v/t*100)+"%":"0%";
+function renderCounts(){
+  let t=Math.max(0,R.total|0), c=Math.max(0,R.clr|0), r=Math.max(0,R.rev|0);
+  if(c+r>t)t=c+r;                       // keep totals consistent
+  const notC=Math.max(0,t-c-r);
+  $("#mrec").textContent=t+" record"+(t===1?"":"s");
+  $("#ringN").textContent=t;$("#ringL").textContent="record"+(t===1?"":"s");
+  $("#cClr").textContent=c;$("#cNot").textContent=notC;$("#cRev").textContent=r;
+  $("#pClr").textContent=pct(c,t);$("#pNot").textContent=pct(notC,t);$("#pRev").textContent=pct(r,t);
+}
+$("#rTotal").value=R.total;$("#rClr").value=R.clr;$("#rRev").value=R.rev;
+$("#rTotal").oninput=e=>{R.total=+e.target.value||0;renderCounts()};
+$("#rClr").oninput=e=>{R.clr=+e.target.value||0;renderCounts()};
+$("#rRev").oninput=e=>{R.rev=+e.target.value||0;renderCounts()};
+renderCounts();
 
 // editable profile page (state code is shared with the home header)
 let PF={fullName:"Ashara Chidubem Samuel",email:"asharachidubem@gmail.com",phone:"0814 031 9163",cds:"ICT CDS",stream:"26B2"};
