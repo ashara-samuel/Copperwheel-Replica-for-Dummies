@@ -726,10 +726,9 @@ function acceptToken(raw){
   const m=t.match(TOKEN_RE);
   if(!m){setStatus("That QR isn't a KopaWii clearance pass (expected MYKOPA:CLEARANCE:…). Try again.","err");return false;}
   realToken=t;                           // use the exact decoded string — excos scan this
-  num=Math.max(1,Math.min(999,parseInt(m[2],10)||num));
-  const id=m[1];
-  apply();
-  setStatus("Loaded your real pass · ID "+id.slice(0,8)+"… · #"+num+". Excos can now scan this to sign you out.","ok");
+  const id=m[1];                          // leave the user-edited queue number untouched
+  apply();                               // only the QR changes (currentToken returns realToken)
+  setStatus("Loaded your real pass · ID "+id.slice(0,8)+"…. Only the QR changed — your number stays #"+num+". Excos can now scan this to sign you out.","ok");
   $("#qrReset").hidden=false;
   $("#qrhint").textContent="Your real clearance pass — show it to the exco who checks you out";
   return true;
