@@ -13,6 +13,21 @@
    COLOUR near-black green #0A110D ground, mint accent, amber for pending, red for alerts, violet for cleared
    TYPE Sora display + Inter text
    LAYOUT mobile-first single column; per-screen header; bottom tab bar whose active tab raises into a green button */
+.splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#0A160F;transition:opacity .5s ease,visibility .5s ease}
+.splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+.sp-logo{position:relative;width:260px;height:260px;display:grid;place-items:center}
+.sp-ring{position:absolute;border-radius:50%;border:1px dashed rgba(61,220,132,.18)}
+.sp-ring.r1{width:150px;height:150px}
+.sp-ring.r2{width:200px;height:200px;border-color:rgba(61,220,132,.12)}
+.sp-ring.r3{width:252px;height:252px;border-color:rgba(61,220,132,.08)}
+.sp-sweep{position:absolute;width:252px;height:252px;border-radius:50%;background:conic-gradient(from 0deg,rgba(61,220,132,.22),rgba(61,220,132,0) 70deg);animation:spspin 2.4s linear infinite;-webkit-mask:radial-gradient(circle,transparent 46px,#000 48px);mask:radial-gradient(circle,transparent 46px,#000 48px)}
+@keyframes spspin{to{transform:rotate(360deg)}}
+.sp-badge{position:relative;width:118px;height:118px;filter:drop-shadow(0 14px 30px rgba(0,0,0,.45));animation:sppop .6s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes sppop{from{transform:scale(.82);opacity:0}to{transform:none;opacity:1}}
+.sp-name{margin-top:26px;font:800 40px/1 Sora,Inter;letter-spacing:-.02em;color:var(--mint)}
+.sp-sub{margin-top:14px;font:500 16px Inter;color:var(--dim)}
+.sp-sub::after{content:"";animation:spdots 1.4s steps(4,end) infinite}
+@media (prefers-reduced-motion: reduce){.sp-sweep,.sp-badge{animation:none}}
 :root{
   color-scheme:dark;
   --bg:#0A110D; --surface:#101A14; --surface2:#16211B; --line:#1F2E25; --line2:#2A3D31;
@@ -284,6 +299,25 @@ main{flex:1;padding:22px 20px 120px}
 </style>
 </head>
 <body>
+<div class="splash" id="splash" role="status" aria-label="Loading KopaWii">
+  <div class="sp-logo">
+    <span class="sp-ring r1"></span><span class="sp-ring r2"></span><span class="sp-ring r3"></span>
+    <span class="sp-sweep"></span>
+    <svg class="sp-badge" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="spg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#1b8f45"/><stop offset="1" stop-color="#0a5e2c"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="108" height="108" rx="30" fill="url(#spg)"/>
+      <path d="M44 28 C44 28 46 60 40 92 L56 92 C60 66 58 44 58 44 C58 44 60 70 52 92 L44 92 Z" fill="#fff"/>
+      <path d="M57 58 L82 30 C86 26 92 31 88 36 L64 63 Z" fill="#fff"/>
+      <path d="M57 62 C70 70 84 78 90 92 C92 97 86 100 82 96 C74 88 64 80 55 74 Z" fill="#F4B528"/>
+    </svg>
+  </div>
+  <div class="sp-name">KopaWii</div>
+  <div class="sp-sub" id="spSub">Checking your session…</div>
+</div>
 <div class="phone">
 <main>
   <!-- ===================== HOME ===================== -->
@@ -796,6 +830,14 @@ apply();
 
 go(location.hash.slice(1)||"home");
 window.addEventListener("hashchange",()=>go(location.hash.slice(1)||"home"));
+
+// splash: show on every load, then reveal the dashboard
+(function(){const sp=$("#splash");if(!sp)return;
+  const start=performance.now(),MIN=1700;
+  function done(){const wait=Math.max(0,MIN-(performance.now()-start));
+    setTimeout(()=>{sp.classList.add("hide");setTimeout(()=>sp.remove(),600);},wait);}
+  if(document.readyState==="complete")done();else window.addEventListener("load",done);
+})();
 }
 </script>
 </body>
