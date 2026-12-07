@@ -67,6 +67,11 @@ main{flex:1;padding:22px 20px 120px}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld input{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;color:var(--ink);font:600 15px Inter;width:100%}
 .fld input:focus{outline:none;border-color:var(--mint)}
+.editprofile{flex:none;align-self:flex-start;border:1px solid var(--line2);background:var(--surface2);color:var(--mint);border-radius:999px;padding:9px 18px;font:700 14px Inter;cursor:pointer}
+.editprofile:active{opacity:.8}
+.editcard{display:flex;flex-direction:column;gap:12px}
+.editcard[hidden]{display:none}
+.editcard input{background:var(--surface2)}
 .qrsection{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
 .qrbtns{display:flex;gap:8px}
 .qract{flex:1;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px;font:700 14px Inter;cursor:pointer}
@@ -396,15 +401,27 @@ main{flex:1;padding:22px 20px 120px}
   <section class="view" id="v-profile">
     <h1 class="ptitle">Profile</h1>
     <div class="pf" style="margin-top:14px">
-      <div class="avatar">AC</div>
-      <div><b>Ashara Chidubem Samuel</b><p>LA/26B/21239 • ICT CDS</p></div>
+      <div class="avatar" id="pfAvatar">AC</div>
+      <div class="grow"><b id="pfName">Ashara Chidubem Samuel</b><p id="pfSub">LA/26B/21239 • ICT CDS</p></div>
+      <button class="editprofile" id="editProfile">Edit</button>
+    </div>
+
+    <div class="pcard editcard" id="pfEdit" hidden>
+      <div class="paneltitle">Edit profile</div>
+      <label class="fld"><span class="plabel">Full name</span><input id="pfIName" type="text" maxlength="60" placeholder="Full name"></label>
+      <label class="fld"><span class="plabel">State code</span><input id="pfIState" type="text" maxlength="24" placeholder="LA/26B/21239"></label>
+      <label class="fld"><span class="plabel">Email</span><input id="pfIEmail" type="email" maxlength="60" placeholder="you@example.com"></label>
+      <label class="fld"><span class="plabel">Phone</span><input id="pfIPhone" type="tel" maxlength="24" placeholder="0814 031 9163"></label>
+      <label class="fld"><span class="plabel">CDS group</span><input id="pfICds" type="text" maxlength="40" placeholder="ICT CDS"></label>
+      <label class="fld"><span class="plabel">Stream</span><input id="pfIStream" type="text" maxlength="20" placeholder="26B2"></label>
+      <button class="qract" id="pfDone" style="margin-top:4px">Done</button>
     </div>
 
     <div class="pcard">
-      <div class="prow flex"><div class="grow"><div class="lbl">Email</div><div class="val">asharachidubem@gmail.com</div></div><span class="verif no"><span class="sq"></span>NOT VERIFIED</span></div>
-      <div class="prow"><div class="lbl">Phone</div><div class="val">0814 031 9163</div></div>
-      <div class="prow"><div class="lbl">CDS group</div><div class="val">ICT CDS</div></div>
-      <div class="prow flex"><div class="grow"><div class="lbl green">Stream</div><div class="val">26B2</div></div><span class="change">Change</span></div>
+      <div class="prow flex"><div class="grow"><div class="lbl">Email</div><div class="val" id="pfEmail">asharachidubem@gmail.com</div></div><span class="verif no"><span class="sq"></span>NOT VERIFIED</span></div>
+      <div class="prow"><div class="lbl">Phone</div><div class="val" id="pfPhone">0814 031 9163</div></div>
+      <div class="prow"><div class="lbl">CDS group</div><div class="val" id="pfCds">ICT CDS</div></div>
+      <div class="prow flex"><div class="grow"><div class="lbl green">Stream</div><div class="val" id="pfStream">26B2</div></div><span class="change" id="pfStreamChange">Change</span></div>
       <div class="prow flex"><div class="grow"><div class="lbl">Place of Primary Assignment (PPA)</div><div class="val">Where you are serving or your PPA status</div></div><span class="chev">›</span></div>
       <div class="prow flex"><div class="grow"><div class="lbl">Change my details</div><div class="val">Contact details or a fix to your record</div></div><span class="chev">›</span></div>
     </div>
@@ -587,6 +604,38 @@ $("#iName").oninput=e=>{D.name=e.target.value;details()};
 $("#iState").oninput=e=>{D.state=e.target.value;details()};
 $("#iMonth").oninput=e=>{D.monthYear=e.target.value;details()};
 $("#iType").oninput=e=>{D.ctype=e.target.value;details()};
+
+// editable profile page (state code is shared with the home header)
+let PF={fullName:"Ashara Chidubem Samuel",email:"asharachidubem@gmail.com",phone:"0814 031 9163",cds:"ICT CDS",stream:"26B2"};
+function initials(n){const p=n.trim().split(/\s+/).filter(Boolean);return ((p[0]||"")[0]||"")+((p[p.length-1]||"")[0]||"")||"–";}
+function renderProfile(){
+  const code=D.state.trim()||"—";
+  $("#pfAvatar").textContent=initials(PF.fullName).toUpperCase();
+  $("#pfName").textContent=PF.fullName.trim()||"Corps member";
+  $("#pfSub").textContent=code+" • "+(PF.cds.trim()||"CDS");
+  $("#pfEmail").textContent=PF.email.trim()||"—";
+  $("#pfPhone").textContent=PF.phone.trim()||"—";
+  $("#pfCds").textContent=PF.cds.trim()||"—";
+  $("#pfStream").textContent=PF.stream.trim()||"—";
+}
+// prefill profile inputs
+$("#pfIName").value=PF.fullName;$("#pfIState").value=D.state;$("#pfIEmail").value=PF.email;
+$("#pfIPhone").value=PF.phone;$("#pfICds").value=PF.cds;$("#pfIStream").value=PF.stream;
+$("#pfIName").oninput=e=>{PF.fullName=e.target.value;renderProfile()};
+$("#pfIState").oninput=e=>{D.state=e.target.value;$("#iState").value=e.target.value;details()};
+$("#pfIEmail").oninput=e=>{PF.email=e.target.value;renderProfile()};
+$("#pfIPhone").oninput=e=>{PF.phone=e.target.value;renderProfile()};
+$("#pfICds").oninput=e=>{PF.cds=e.target.value;renderProfile()};
+$("#pfIStream").oninput=e=>{PF.stream=e.target.value;renderProfile()};
+function toggleEdit(open){const card=$("#pfEdit");const on=open!==undefined?open:card.hidden;
+  card.hidden=!on;$("#editProfile").textContent=on?"Close":"Edit";if(on)card.scrollIntoView({behavior:"smooth",block:"nearest"});}
+$("#editProfile").onclick=()=>toggleEdit();
+$("#pfDone").onclick=()=>toggleEdit(false);
+$("#pfStreamChange").onclick=()=>{toggleEdit(true);$("#pfIStream").focus();};
+
+// keep profile in sync when the home state-code field changes too
+const _details=details;
+details=function(){_details();$("#pfIState").value=D.state;renderProfile();};
 details();
 
 // ---- load the user's REAL KopaWii QR (scan or upload) ----
