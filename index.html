@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KopaWii Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a civic check-in app for NYSC corps members at CDS clearance, calm and dependable
+   IDEA a queue ticket + QR pass you hold up to the exco on site
+   PICTURE the clearance event card: status, a big green queue number, and the QR pass
+   COLOUR near-black green #0A110D ground, mint accent, amber for pending, red for alerts, violet for cleared
+   TYPE Sora display + Inter text
+   LAYOUT mobile-first single column; per-screen header; bottom tab bar whose active tab raises into a green button */
+:root{
+  color-scheme:dark;
+  --bg:#0A110D; --surface:#101A14; --surface2:#16211B; --line:#1F2E25; --line2:#2A3D31;
+  --ink:#F1F6F2; --dim:#8DA596; --mint:#3DDC84; --mint-d:#1E7E4E;
+  --amber:#E8B04B; --red:#F0675A; --violet:#6C5CE7;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:#050806;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;justify-content:center}
+.phone{width:100%;max-width:430px;min-height:100vh;background:var(--bg);position:relative;display:flex;flex-direction:column}
+h1,h2,h3,.num{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;margin:0}
+a{color:inherit}
+main{flex:1;padding:22px 20px 120px}
+.view{display:none}.view.on{display:block;animation:fade .22s ease}
+#v-home{padding-bottom:66px}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.view,.fab-in{animation:none}}
+
+/* page title */
+.ptitle{font-size:38px;font-weight:700;margin-bottom:4px}
+.psub{color:var(--dim);font-size:16px;margin:0 0 18px}
+
+/* segmented control */
+.seg{display:grid;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px;margin:0 0 10px}
+.seg.two{grid-template-columns:1fr 1fr}.seg.three{grid-template-columns:1fr 1fr 1fr}
+.seg button{border:0;background:none;color:var(--dim);font:600 17px Inter;padding:14px 0;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button[aria-selected=true]{background:var(--surface2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg .count{color:var(--red);font-weight:700;font-size:15px}
+
+/* ===== HOME ===== */
+.head{display:flex;align-items:flex-start;gap:12px}
+.head .hi{flex:1;min-width:0}
+.hi .gm{color:var(--dim);font-size:19px;margin:0 0 2px}
+.hi h1{font-size:40px;font-weight:700;line-height:1}
+.hi .sc{color:var(--mint);font-size:17px;margin:8px 0 0;font-weight:500}
+.refresh{width:52px;height:52px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:22px}
+.refresh:active{transform:rotate(90deg);transition:transform .3s}
+.datepill{display:inline-flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--amber) 55%,transparent);color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,transparent);border-radius:999px;padding:12px 16px;font-weight:600;font-size:15px;white-space:nowrap}
+.ctrldock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:100%;max-width:430px;display:none;flex-direction:column;align-items:flex-end;gap:12px;padding:0 18px;z-index:25;pointer-events:none}
+.ctrldock.on{display:flex}
+.ctrldock.on>*{pointer-events:auto}
+.ctrlfab{width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(145deg,var(--mint),var(--mint-d));color:#05120B;display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 24px color-mix(in srgb,var(--mint) 36%,transparent)}
+.ctrlfab svg{width:26px;height:26px;stroke:#05120B;fill:none;stroke-width:2.1;grid-area:1/1}
+.ctrlfab .i-close{display:none}
+.ctrldock.open .ctrlfab .i-edit{display:none}
+.ctrldock.open .ctrlfab .i-close{display:block}
+.ctrlpanel{width:100%;max-width:320px;max-height:min(66vh,560px);overflow-y:auto;background:color-mix(in srgb,var(--surface2) 97%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line2);border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.45);padding:16px;display:none;flex-direction:column;gap:12px}
+.ctrldock.open .ctrlpanel{display:flex;animation:slideup .2s ease}
+.paneltitle{font:700 17px Sora,Inter;letter-spacing:-.02em;margin-bottom:2px}
+.panelrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.plabel{color:var(--dim);font-size:13px;font-weight:600}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld input{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;color:var(--ink);font:600 15px Inter;width:100%}
+.fld input:focus{outline:none;border-color:var(--mint)}
+.qrsection{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
+.qrbtns{display:flex;gap:8px}
+.qract{flex:1;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px;font:700 14px Inter;cursor:pointer}
+.qract:active{background:var(--surface2)}
+.qract.ghost{flex:none;background:none;color:var(--dim);font-weight:600;font-size:13px;border-color:transparent;padding:6px;text-align:left}
+.qrstatus{color:var(--dim);font-size:12px;line-height:1.4}
+.qrstatus.ok{color:var(--mint)}
+.qrstatus.err{color:var(--red)}
+
+/* camera scanner overlay */
+.scanpop{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
+.scanpop.on{display:flex}
+.scanpop video{width:100%;max-width:360px;aspect-ratio:1;object-fit:cover;border-radius:22px;background:#000;border:2px solid var(--mint)}
+.scanpop .shint{color:var(--ink);font-size:15px;text-align:center;max-width:320px}
+.scanpop .sclose{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:14px;padding:14px 26px;font:700 15px Inter;cursor:pointer}
+.stepper,.datebtn{display:inline-flex;align-items:center;background:color-mix(in srgb,var(--surface2) 94%,transparent);backdrop-filter:blur(12px);border:1px solid var(--line2);border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.stepper button{background:none;border:0;color:var(--ink);font-size:22px;line-height:1;width:42px;height:46px;cursor:pointer;border-radius:999px}
+.stepper button:active{background:var(--surface2)}
+.stepper .v{padding:0 8px;font-weight:700;font-size:16px;text-align:center;min-width:3em}
+.datebtn{gap:8px;padding:0 16px;height:48px;cursor:pointer;color:var(--amber);font:700 16px Inter}
+.datebtn:active{background:var(--surface2)}
+.datebtn .caret{color:var(--dim);font-size:13px}
+
+/* calendar popup */
+.calpop{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);animation:fade .18s ease}
+.calpop[hidden]{display:none}
+.calcard{width:100%;max-width:430px;background:var(--surface);border:1px solid var(--line2);border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));animation:slideup .22s ease}
+@keyframes slideup{from{transform:translateY(100%)}to{transform:none}}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.calhead button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:var(--surface2);color:var(--ink);font-size:22px;cursor:pointer}
+.caltitle{font:700 20px Sora,Inter;letter-spacing:-.02em}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calgrid .wh{color:var(--dim);font-size:12px;font-weight:600;text-align:center;padding:4px 0}
+.calgrid .d{aspect-ratio:1;display:grid;place-items:center;border-radius:12px;font-weight:600;font-size:15px;cursor:pointer;border:1px solid transparent}
+.calgrid .d:active{background:var(--surface2)}
+.calgrid .d.empty{pointer-events:none}
+.calgrid .d.today{border-color:var(--line2)}
+.calgrid .d.sel{background:linear-gradient(145deg,var(--mint),var(--mint-d));color:#05120B}
+.calfoot{display:flex;gap:10px;margin-top:16px}
+.calghost{flex:1;border:1px solid var(--line2);background:none;color:var(--ink);border-radius:14px;padding:14px;font:700 15px Inter;cursor:pointer}
+#calToday{color:var(--mint);border-color:color-mix(in srgb,var(--mint) 45%,transparent)}
+.day{font-size:30px;font-weight:700;margin:22px 2px 14px}
+.ev{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px}
+.ev h2{font-size:27px;font-weight:800;line-height:1.12;text-transform:uppercase}
+.ev .when{color:var(--dim);font-size:17px;margin:14px 0 0}
+.ev .loc{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:17px;margin:10px 0 0}
+.ev .loc svg{width:19px;height:19px;stroke:var(--red);fill:none;stroke-width:2;flex:none}
+.chip{display:inline-flex;align-items:center;gap:8px;margin-top:16px;border-radius:999px;padding:11px 16px;font-weight:700;font-size:15px}
+.chip.pending{color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.divider{height:1px;background:var(--line);margin:22px 0}
+.queue{text-align:center}
+.queue .ql{color:var(--dim);font-size:16px}
+.queue .qn{font-family:Sora;font-weight:800;color:var(--mint);font-size:68px;line-height:1.1;margin:6px 0}
+.queue .qt{color:var(--dim);font-size:16px;display:inline-flex;align-items:center;gap:10px}
+.ontime{color:var(--mint);border:1px solid color-mix(in srgb,var(--mint) 55%,transparent);border-radius:999px;padding:5px 12px;font-weight:600;font-size:14px}
+.qrwrap{display:flex;justify-content:center;margin:24px 0 14px}
+.qrcard{background:#fff;border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.qrcard canvas,.qrcard img{display:block;width:220px!important;height:220px!important;image-rendering:pixelated}
+#qr{width:220px;height:220px;display:grid;place-items:center}
+.qrhint{text-align:center;color:var(--dim);font-size:15px;margin:2px 10px 0}
+.uprow{width:100%;text-align:left;display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;color:var(--ink)}
+.uprow .ic{width:46px;height:46px;border-radius:12px;flex:none;background:var(--surface2);display:grid;place-items:center}
+.uprow .ic svg{width:22px;height:22px;stroke:var(--dim);fill:none;stroke-width:1.9}
+.uprow .m{flex:1;min-width:0}
+.uprow .m b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uprow .m p{margin:3px 0 0;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uprow .chev{color:var(--dim);font-size:22px;flex:none}
+
+/* clearance floor (Updates) */
+.floor-sub{color:var(--dim);font-size:16px;margin:-6px 2px 16px}
+.livecard{background:linear-gradient(160deg,#1f9257,#15663a);border-radius:24px;padding:22px;color:#fff;position:relative;overflow:hidden}
+.livecard .live{display:inline-flex;align-items:center;gap:9px;font-weight:600;font-size:16px}
+.livecard .live .d{width:9px;height:9px;border-radius:50%;background:#c6f7d9;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.livecard h2{font-size:40px;font-weight:800;margin:14px 0 8px;line-height:1.02}
+.livecard .desc{font-size:17px;opacity:.93;margin:0 0 20px;max-width:62%}
+.calledpill{position:absolute;top:86px;right:22px;background:#0A110D;border-radius:24px;padding:16px 24px;text-align:center}
+.calledpill .c{color:var(--dim);font-size:15px}
+.calledpill .q{font-family:Sora;font-weight:800;color:var(--mint);font-size:40px;line-height:1.05}
+.prog{position:relative;margin-top:30px}
+.prog .track{height:12px;border-radius:999px;background:rgba(255,255,255,.26)}
+.prog .fill{height:12px;border-radius:999px;background:#fff;width:45%;position:absolute;top:0;left:0}
+.prog .you{position:absolute;top:-32px;left:15%;transform:translateX(-50%);background:#fff;color:#0A110D;font-weight:700;font-size:14px;padding:4px 11px;border-radius:999px;white-space:nowrap}
+.prog .you::after{content:"";position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);width:2px;height:11px;background:#fff}
+.prog .ends{display:flex;justify-content:space-between;color:#fff;opacity:.9;font-size:15px;margin-top:9px}
+.qrbtn{margin-top:18px;background:#fff;color:#0A110D;border:0;border-radius:999px;padding:16px 22px;font:700 17px Inter;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.yourday{margin-top:28px}
+.tlrow{display:flex;gap:16px;align-items:flex-start;position:relative;padding-bottom:24px}
+.tlrow .node{width:26px;flex:none;display:flex;justify-content:center;position:relative;z-index:1}
+.tlrow .node i{width:22px;height:22px;border-radius:50%;border:2px solid var(--mint);display:block;background:var(--bg)}
+.tlrow.done .node i{background:var(--mint)}
+.tlrow .line{position:absolute;left:12px;top:24px;height:46px;width:2px;background:var(--line2)}
+.tlrow:last-child{padding-bottom:0}.tlrow:last-child .line{display:none}
+.tlrow .c{flex:1;min-width:0}
+.tlrow .c b{font-size:21px;font-weight:700}
+.tlrow .c p{margin:5px 0 0;color:var(--dim);font-size:16px}
+.tlrow .time{font-size:15px;padding:7px 14px;border-radius:999px;white-space:nowrap;flex:none}
+.tlrow .time.green{color:var(--mint);background:color-mix(in srgb,var(--mint) 14%,transparent)}
+.tlrow .time.grey{color:var(--dim);background:var(--surface2)}
+
+/* ===== HISTORY ===== */
+.mnav{display:flex;align-items:center;justify-content:center;gap:16px;margin:26px 0 4px}
+.mnav button{background:none;border:0;color:var(--dim);font-size:26px;cursor:pointer;width:34px}
+.mnav .mt{text-align:center}
+.mnav h2{font-size:30px;font-weight:700}
+.mrec{text-align:center;color:var(--dim);font-size:16px;margin:2px 0 18px}
+.dm{display:flex;justify-content:center;margin-bottom:18px}
+.dm .wrap{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px}
+.dm button{border:0;background:none;color:var(--dim);font:600 16px Inter;padding:9px 22px;border-radius:999px;cursor:pointer}
+.dm button[aria-selected=true]{background:var(--surface2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.daystrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 0 10px;margin:0 -20px;padding-left:20px;padding-right:20px}
+.daystrip::-webkit-scrollbar{display:none}
+.daychip{min-width:92px;height:150px;flex:none;border-radius:50px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;scroll-snap-align:center;color:var(--ink)}
+.daychip .wd{font-size:19px;color:var(--dim)}
+.daychip .dd{font-family:Sora;font-weight:700;font-size:28px}
+.daychip.sel{background:var(--mint-d);border-color:var(--mint-d)}
+.daychip.sel .wd{color:#dff5e7}.daychip.sel .dd{color:#fff}
+.daychip .mk{width:7px;height:7px;border-radius:50%;background:#fff;opacity:0}
+.daychip.sel .mk{opacity:1}
+.reccard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:20px;display:flex;gap:14px}
+.reccard .rc{flex:1;min-width:0}
+.reccard h3{font-size:22px;font-weight:800;text-transform:uppercase;line-height:1.15}
+.reccard .rs{color:var(--dim);font-size:16px;margin:14px 0 0}
+.statustag{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.03em;color:var(--dim);white-space:nowrap}
+.statustag .sq{width:11px;height:11px;border-radius:3px;background:var(--dim)}
+
+/* analytics */
+.bigring{width:230px;height:230px;border-radius:50%;border:16px solid var(--line2);margin:16px auto 0;display:grid;place-items:center;text-align:center}
+.bigring .n{font-family:Sora;font-weight:800;font-size:56px;line-height:1}
+.bigring .l{color:var(--dim);font-size:18px;margin-top:2px}
+.brk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:28px 0 8px;text-align:center}
+.brk .n{font-family:Sora;font-weight:800;font-size:30px}
+.brk .lab{display:inline-flex;align-items:center;gap:7px;font-size:15px;margin-top:6px}
+.brk .lab .d{width:10px;height:10px;border-radius:50%}
+.brk .pct{color:var(--dim);font-size:15px;margin-top:3px}
+.cal-h{text-align:center;margin:8px 0 2px}
+.cal-h h2{font-size:26px;font-weight:700}
+.cal-h p{color:var(--dim);font-size:15px;margin:2px 0 0}
+.cal{display:grid;grid-template-columns:auto repeat(7,1fr);gap:7px;margin-top:14px}
+.cal .wh{color:var(--dim);font-size:13px;text-align:center;padding-bottom:4px}
+.cal .wn{color:var(--dim);font-size:13px;display:grid;place-items:center}
+.cal .cell{aspect-ratio:1;border-radius:11px;background:#E7ECE8;color:#5C6B61;display:grid;place-items:center;font-weight:600;font-size:15px}
+.cal .cell.empty{background:transparent}
+.cal .cell.cleared{background:var(--mint);color:#05120B}
+
+/* ===== NEWS ===== */
+.news-top{display:flex;align-items:baseline;justify-content:space-between}
+.markread{color:var(--mint);font-weight:700;font-size:16px;cursor:pointer}
+.narticle{padding:20px 0;border-bottom:1px solid var(--line);display:flex;gap:14px}
+.narticle .body{flex:1;min-width:0}
+.narticle .cat{font-size:14px;font-weight:700;color:var(--mint);margin-bottom:6px}
+.narticle h4{font-family:Sora;font-size:19px;line-height:1.25;margin:0 0 8px}
+.narticle.unread h4{color:var(--mint)}
+.narticle p{margin:0;color:var(--dim);font-size:15px;line-height:1.5}
+.narticle .ago{margin-top:10px;color:var(--dim);font-size:14px}
+.narticle .type{color:var(--dim);font-size:15px;white-space:nowrap;padding-top:1px}
+.hidden{display:none}
+
+/* ===== PROFILE ===== */
+.pf{display:flex;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:16px}
+.avatar{width:66px;height:66px;border-radius:16px;flex:none;background:var(--surface2);border:1px solid var(--line2);display:grid;place-items:center;font-family:Sora;font-weight:800;font-size:22px;color:var(--mint)}
+.pf b{font-size:24px;font-family:Sora;font-weight:700}
+.pf p{margin:4px 0 0;color:var(--dim);font-size:15px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:4px 18px;margin-bottom:16px}
+.prow{padding:18px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow .lbl{font-size:18px;font-weight:700}
+.prow .val{color:var(--dim);font-size:16px;margin-top:4px}
+.prow.flex{display:flex;align-items:flex-start;gap:12px}
+.prow.flex .grow{flex:1;min-width:0}
+.prow .right{white-space:nowrap;display:flex;align-items:center;gap:8px}
+.verif{font-size:14px;font-weight:700;letter-spacing:.02em;display:inline-flex;align-items:center;gap:7px}
+.verif.no{color:var(--red)}.verif .sq{width:11px;height:11px;border-radius:3px;background:currentColor}
+.change{color:var(--ink);font-weight:700;font-size:17px;cursor:pointer}
+.lbl.green{color:var(--mint)}
+.chev{color:var(--dim);font-size:22px}
+.prow.icon{display:flex;align-items:center;gap:14px}
+.prow.icon .ic{width:26px;flex:none;color:var(--dim);display:grid;place-items:center}
+.prow.icon .ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.setup{font-size:14px;font-weight:700;color:var(--dim);display:inline-flex;align-items:center;gap:7px}
+.setup .sq{width:11px;height:11px;border-radius:3px;background:var(--dim)}
+.note{color:var(--dim);font-size:14px;margin:4px 2px 16px;line-height:1.45}
+.toggle{width:52px;height:30px;border-radius:999px;background:var(--mint-d);position:relative;flex:none;cursor:pointer}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle[aria-checked=false]{background:var(--line2)}
+.toggle[aria-checked=false]::after{left:25px;left:auto;right:25px}
+.toggle[aria-checked=false]::after{left:3px}
+.logout{width:100%;border:1px solid var(--line2);background:none;color:var(--ink);border-radius:14px;padding:17px;font:700 17px Inter;cursor:pointer;margin-top:4px}
+.sample{color:var(--dim);font-size:12px;text-align:center;margin:18px 0 0}
+
+/* ===== bottom nav ===== */
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:10px 8px calc(14px + env(safe-area-inset-bottom,0px));align-items:end}
+.nav button{background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font:600 13px Inter}
+.nav .ib{display:grid;place-items:center}
+.nav .ib svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9}
+.nav button[aria-selected=true]{color:var(--mint)}
+.nav button[aria-selected=true] .ib{width:60px;height:60px;border-radius:50%;background:linear-gradient(145deg,var(--mint),var(--mint-d));margin-top:-34px;box-shadow:0 8px 20px color-mix(in srgb,var(--mint) 32%,transparent);animation:fab-in .2s ease}
+.nav button[aria-selected=true] .ib svg{stroke:#05120B;width:26px;stroke-width:2.1}
+@keyframes fab-in{from{transform:scale(.8)}to{transform:scale(1)}}
+
+.toast{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:var(--mint);color:#05120B;font-weight:700;padding:13px 20px;border-radius:12px;z-index:30;display:none;font-size:14px}
+.toast.on{display:block;animation:fade .2s ease}
+</style>
+</head>
+<body>
+<div class="phone">
+<main>
+  <!-- ===================== HOME ===================== -->
+  <section class="view on" id="v-home">
+    <div class="head">
+      <div class="hi"><p class="gm">Good morning!</p><h1 id="hName">Ashara</h1><p class="sc" id="hState">State code: LA/26B/21239</p></div>
+      <div style="padding-top:6px"><button class="refresh" aria-label="Refresh">⟳</button></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:-44px"><span class="datepill" id="datePill">📅 Mon, 7 Dec</span></div>
+    <div class="seg two" role="tablist" style="margin-top:22px">
+      <button role="tab" aria-selected="true" onclick="sub('events',this)">Events</button>
+      <button role="tab" aria-selected="false" onclick="sub('updates',this)">Updates <span class="count">Called 4</span></button>
+    </div>
+
+    <div id="s-events">
+      <div class="day">Today</div>
+      <div class="ev">
+        <h2 id="evTitle">December 2026 Monthly Clearance 26B2</h2>
+        <p class="when">6:00 AM – 3:00 PM • <span id="evDate">Mon, 7 Dec</span></p>
+        <p class="loc"><svg viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Eti-Osa 1 Local Government</p>
+        <span class="chip pending"><span class="dot"></span>Waiting for verification</span>
+        <div class="divider"></div>
+        <div class="queue">
+          <div class="ql" id="qLabel">Checked in · Queue #97</div>
+          <div class="qn" id="qNum">#97</div>
+          <div class="qt">Checked in at <span id="qTime">6:28 AM</span> · <span class="ontime">On time</span></div>
+          <div class="qrwrap"><div class="qrcard"><div id="qr"></div></div></div>
+          <p class="qrhint" id="qrhint">Show this QR code to the exco who checks you out</p>
+        </div>
+      </div>
+      <div class="day" style="margin-top:28px">Upcoming</div>
+      <button class="uprow" onclick="go('history')">
+        <span class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c1-3.5 10-3.5 11 0"/><circle cx="17" cy="8.5" r="2.4"/><path d="M15.5 13.6c3 .3 4.6 1.8 5 3.4"/></svg></span>
+        <span class="m"><b id="upTitle">DECEMBER 2026 MONTHLY CLEARANCE 26B2</b><p id="upDate">Mon, 7 Dec • Eti-Osa 1 Local Government</p></span>
+        <span class="chev">›</span>
+      </button>
+    </div>
+
+    <div id="s-updates" style="display:none">
+      <div class="day" style="margin-bottom:4px">Today's clearance floor</div>
+      <p class="floor-sub">Official notices &amp; updates from Eti-Osa 1 Local Government</p>
+
+      <div class="livecard">
+        <span class="live"><span class="d"></span>Live updates</span>
+        <div class="calledpill"><div class="c">Called</div><div class="q" id="calledNum">#97</div></div>
+        <h2>It's your turn</h2>
+        <p class="desc">Go now. An exco or the LGI will check you out.</p>
+        <div class="prog">
+          <div class="you" id="youMark">You · 97</div>
+          <div class="track"></div><div class="fill" id="fillBar"></div>
+          <div class="ends"><span>1</span><span id="totEnd">661</span></div>
+        </div>
+        <button class="qrbtn" onclick="sub('events',document.querySelectorAll('#v-home .seg button')[0])">Show my QR code ›</button>
+      </div>
+
+      <div class="day" style="margin-top:26px;font-size:24px">Your day</div>
+      <div class="yourday">
+        <div class="tlrow done"><div class="node"><i></i><span class="line"></span></div><div class="c"><b id="nowCalling">Now calling 1 to 300</b><p>Your number is in this range</p></div><span class="time green">9:31 AM</span></div>
+        <div class="tlrow"><div class="node"><i></i></div><div class="c"><b>You checked in</b><p id="checkNum">Number 97, on time</p></div><span class="time grey" id="checkTime">6:28 AM</span></div>
+      </div>
+
+      <div class="day" style="margin-top:28px;font-size:24px">Notices</div>
+      <div class="narticle unread"><div class="body"><h4>DECEMBER 2026 MONTHLY CLEARANCE 26B2 on Mon, 7 Dec has changed</h4><p>Now on Mon, 7 Dec at Eti-Osa 1 Local Government, 6:00 AM – 3:00 PM. Event venue test</p><div class="ago">6 hours ago</div></div><span class="type">Schedule change</span></div>
+      <div class="narticle"><div class="body"><h4>New CDS date: DECEMBER 2026 MONTHLY CLEARANCE 26B2 on Mon, 7 Dec</h4><p>At Eti-Osa 1 Local Government, 6:00 AM – 12:00 PM.</p><div class="ago">15 hours ago</div></div><span class="type">New date</span></div>
+      <div class="narticle unread"><div class="body"><h4>DECEMBER 2026 MONTHLY CLEARANCE: BATCH 26B1 on Fri, 4 Dec has changed</h4><p>Now on Fri, 4 Dec at Eti-Osa 1 Local Government, 6:00 AM – 4:00 PM. Changed the closing time to 4PM</p><div class="ago">3 days ago</div></div><span class="type">Schedule change</span></div>
+      <div class="narticle"><div class="body"><div class="cat">Important notice</div><h4>INEC Ad-Hoc Staff Registration: 2027 General Elections</h4><p>Dear Corps Members, as directed by the LGI, all corps members of Eti-Osa 1 are required to register for the INEC Ad-Hoc Staff Recruitment exercise for the forthcoming 2027 General Elections. Follow the steps on the official INEC portal, then complete the confirmation form. Treat this exercise as important and comply accordingly. — LGI, Eti-Osa 1, for the State Coordinator.</p><div class="ago">4 days ago</div></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORY ===================== -->
+  <section class="view" id="v-history">
+    <h1 class="ptitle">History</h1>
+    <p class="psub">Your attendance records, newest first</p>
+    <div class="seg two" role="tablist">
+      <button role="tab" aria-selected="true" onclick="hsub('history',this)">History</button>
+      <button role="tab" aria-selected="false" onclick="hsub('analytics',this)">Analytics</button>
+    </div>
+
+    <div id="h-history">
+      <div class="mnav"><button aria-label="Previous month">‹</button><div class="mt"><h2>December 2026</h2></div><button aria-label="Next month">›</button></div>
+      <p class="mrec">1 record</p>
+      <div class="dm"><div class="wrap"><button aria-selected="true">Day</button><button aria-selected="false">Month</button></div></div>
+      <div class="daystrip" id="daystrip"></div>
+      <div class="reccard">
+        <div class="rc"><h3>December 2026 Monthly Clearance 26B2</h3><p class="rs">Mon, 7 Dec • 6:28 AM • #97</p></div>
+        <span class="statustag"><span class="sq"></span>PENDING<br>CLEARANCE</span>
+      </div>
+    </div>
+
+    <div id="h-analytics" style="display:none">
+      <div class="bigring"><div><div class="n">1</div><div class="l">record</div></div></div>
+      <div class="brk">
+        <div><div class="n">0</div><div class="lab"><span class="d" style="background:var(--violet)"></span>Cleared</div><div class="pct">0%</div></div>
+        <div><div class="n">1</div><div class="lab"><span class="d" style="background:var(--dim)"></span>Not yet cleared</div><div class="pct">100%</div></div>
+        <div><div class="n">0</div><div class="lab"><span class="d" style="background:var(--amber)"></span>Revoked</div><div class="pct">0%</div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="cal-h"><h2>December 2026</h2><p>Days with a cleared record</p></div>
+      <div class="cal" id="cal"></div>
+    </div>
+  </section>
+
+  <!-- ===================== NEWS ===================== -->
+  <section class="view" id="v-news">
+    <div class="news-top"><h1 class="ptitle">News</h1><span class="markread" onclick="markRead()">Mark all read</span></div>
+    <div class="seg three" role="tablist" style="margin-top:12px">
+      <button role="tab" aria-selected="true" onclick="nsub('all',this)">All</button>
+      <button role="tab" aria-selected="false" onclick="nsub('new',this)">New (4)</button>
+      <button role="tab" aria-selected="false" onclick="nsub('read',this)">Read</button>
+    </div>
+    <div id="newslist" style="margin-top:8px">
+      <div class="narticle unread" data-r="new"><div class="body"><h4>DECEMBER 2026 MONTHLY CLEARANCE 26B2 on Mon, 7 Dec has changed</h4><p>Now on Mon, 7 Dec at Eti-Osa 1 Local Government, 6:00 AM – 3:00 PM. Event venue test</p><div class="ago">6 hours ago</div></div><span class="type">Schedule change</span></div>
+      <div class="narticle" data-r="new"><div class="body"><h4>New CDS date: DECEMBER 2026 MONTHLY CLEARANCE 26B2 on Mon, 7 Dec</h4><p>At Eti-Osa 1 Local Government, 6:00 AM – 12:00 PM.</p><div class="ago">15 hours ago</div></div><span class="type">New date</span></div>
+      <div class="narticle unread" data-r="new"><div class="body"><h4>DECEMBER 2026 MONTHLY CLEARANCE: BATCH 26B1 on Fri, 4 Dec has changed</h4><p>Now on Fri, 4 Dec at Eti-Osa 1 Local Government, 6:00 AM – 4:00 PM. Changed the closing time to 4PM</p><div class="ago">3 days ago</div></div><span class="type">Schedule change</span></div>
+      <div class="narticle" data-r="read"><div class="body"><h4>New CDS date: DECEMBER 2026 MONTHLY CLEARANCE: BATCH 26B1 on Fri, 4 Dec</h4><p>At Eti-Osa 1 Local Government, 6:00 AM – 12:00 PM.</p><div class="ago">3 days ago</div></div><span class="type">New date</span></div>
+      <div class="narticle unread" data-r="new"><div class="body"><div class="cat">Important notice</div><h4>INEC Ad-Hoc Staff Registration: 2027 General Elections</h4><p>Dear Corps Members, as directed by the LGI, all corps members of Eti-Osa 1 are required to register for the INEC Ad-Hoc Staff Recruitment exercise for the forthcoming 2027 General Elections. Follow the registration steps on the official INEC portal, then complete the confirmation form. Treat this exercise as important and comply accordingly. — LGI, Eti-Osa 1, for the State Coordinator.</p><div class="ago">4 days ago</div></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== PROFILE ===================== -->
+  <section class="view" id="v-profile">
+    <h1 class="ptitle">Profile</h1>
+    <div class="pf" style="margin-top:14px">
+      <div class="avatar">AC</div>
+      <div><b>Ashara Chidubem Samuel</b><p>LA/26B/21239 • ICT CDS</p></div>
+    </div>
+
+    <div class="pcard">
+      <div class="prow flex"><div class="grow"><div class="lbl">Email</div><div class="val">asharachidubem@gmail.com</div></div><span class="verif no"><span class="sq"></span>NOT VERIFIED</span></div>
+      <div class="prow"><div class="lbl">Phone</div><div class="val">0814 031 9163</div></div>
+      <div class="prow"><div class="lbl">CDS group</div><div class="val">ICT CDS</div></div>
+      <div class="prow flex"><div class="grow"><div class="lbl green">Stream</div><div class="val">26B2</div></div><span class="change">Change</span></div>
+      <div class="prow flex"><div class="grow"><div class="lbl">Place of Primary Assignment (PPA)</div><div class="val">Where you are serving or your PPA status</div></div><span class="chev">›</span></div>
+      <div class="prow flex"><div class="grow"><div class="lbl">Change my details</div><div class="val">Contact details or a fix to your record</div></div><span class="chev">›</span></div>
+    </div>
+
+    <div class="pcard">
+      <div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 0 0-4 4v2"/><path d="M8 11c-1.5 2-1.5 5 0 7"/><path d="M12 8v6"/><path d="M16 10c1 2 1 5-.5 7"/></svg></span><div class="grow"><div class="lbl">Passkey</div><div class="val">Use this phone to log in and check in</div></div><span class="setup"><span class="sq"></span>SET UP</span></div>
+      <div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 0 0-4 4v2"/><path d="M8 11c-1.5 2-1.5 5 0 7"/><path d="M12 8v6"/><path d="M16 10c1 2 1 5-.5 7"/></svg></span><div class="grow"><div class="lbl">PIN</div><div class="val">Change your 6-digit PIN</div></div><span class="setup"><span class="sq"></span>SET UP</span><span class="chev" style="margin-left:8px">›</span></div>
+      <div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 0 0-4 4v2"/><path d="M8 11c-1.5 2-1.5 5 0 7"/><path d="M12 8v6"/><path d="M16 10c1 2 1 5-.5 7"/></svg></span><div class="grow"><div class="lbl">Enrol this phone</div><div class="val">New phone or lost setup</div></div><span class="chev">›</span></div>
+      <div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M4 8l8 6 8-6"/></svg></span><div class="grow"><div class="lbl">Reset password</div><div class="val">Set a new password with this phone</div></div><span class="chev">›</span></div>
+    </div>
+    <p class="note">Do not clear KopaWii's site data. You would need approval to set up this phone again.</p>
+
+    <div class="pcard"><div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></span><div class="grow"><div class="lbl">Notifications</div><div class="val">On for this phone</div></div><span class="toggle" role="switch" aria-checked="true" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')==='true'?'false':'true')"></span></div></div>
+
+    <div class="pcard"><div class="prow icon"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg></span><div class="grow"><div class="lbl">Report a problem or suggest</div><div class="val">Tell the KopaWii team what would help</div></div><span class="chev">›</span></div></div>
+
+    <button class="logout">Log out</button>
+    <p class="sample">Sample profile for preview</p>
+  </section>
+</main>
+
+<div class="ctrldock" id="ctrldock">
+  <div class="ctrlpanel" id="ctrlpanel" role="group" aria-label="Edit your details">
+    <div class="paneltitle">Edit details</div>
+    <label class="fld"><span class="plabel">Name</span><input id="iName" type="text" maxlength="40" placeholder="Your name"></label>
+    <label class="fld"><span class="plabel">State code</span><input id="iState" type="text" maxlength="24" placeholder="LA/26B/21239"></label>
+    <label class="fld"><span class="plabel">Month & year</span><input id="iMonth" type="text" maxlength="24" placeholder="December 2026"></label>
+    <label class="fld"><span class="plabel">Clearance type</span><input id="iType" type="text" maxlength="40" placeholder="Monthly Clearance 26B2"></label>
+    <div class="panelrow"><span class="plabel">Queue number</span>
+      <div class="stepper" role="group" aria-label="Your queue number"><button id="numDown" aria-label="Lower number">−</button><span class="v" id="numVal">#12</span><button id="numUp" aria-label="Higher number">+</button></div>
+    </div>
+    <div class="panelrow"><span class="plabel">Date</span>
+      <button class="datebtn" id="dateBtn" aria-haspopup="dialog" aria-label="Pick a date"><span>📅</span><span class="v" id="dateVal">Mon, 7 Dec</span><span class="caret">▾</span></button>
+    </div>
+    <div class="qrsection">
+      <span class="plabel">Your real QR pass</span>
+      <div class="qrbtns">
+        <button class="qract" id="scanCam">📷 Scan</button>
+        <button class="qract" id="scanFile">🖼 Upload</button>
+      </div>
+      <input id="qrFile" type="file" accept="image/*" hidden>
+      <div class="qrstatus" id="qrStatus">Using a replica token. Scan or upload your real KopaWii QR to load your actual pass.</div>
+      <button class="qract ghost" id="qrReset" hidden>↺ Back to replica token</button>
+    </div>
+  </div>
+  <button class="ctrlfab" id="ctrlFab" aria-expanded="false" aria-controls="ctrlpanel" aria-label="Edit queue number and date">
+    <svg class="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
+    <svg class="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+</div>
+
+<div class="calpop" id="calpop" role="dialog" aria-modal="true" aria-label="Choose date" hidden>
+  <div class="calcard">
+    <div class="calhead">
+      <button id="calPrev" aria-label="Previous month">‹</button>
+      <div class="caltitle" id="calTitle">December 2026</div>
+      <button id="calNext" aria-label="Next month">›</button>
+    </div>
+    <div class="calgrid" id="calGrid"></div>
+    <div class="calfoot"><button id="calToday" class="calghost">Today</button><button id="calClose" class="calghost">Close</button></div>
+  </div>
+</div>
+<div class="scanpop" id="scanpop" role="dialog" aria-modal="true" aria-label="Scan your KopaWii QR">
+  <video id="scanVid" playsinline muted></video>
+  <p class="shint" id="scanHint">Point your camera at your KopaWii QR code…</p>
+  <button class="sclose" id="scanClose">Cancel</button>
+</div>
+<nav class="nav" role="tablist">
+  <button role="tab" aria-selected="true" data-v="home" onclick="go('home')"><span class="ib"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Home</button>
+  <button role="tab" aria-selected="false" data-v="history" onclick="go('history')"><span class="ib"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>History</button>
+  <button role="tab" aria-selected="false" data-v="news" onclick="go('news')"><span class="ib"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5L7 10H4z"/><path d="M19 9a4 4 0 0 1 0 6"/></svg></span>News</button>
+  <button role="tab" aria-selected="false" data-v="profile" onclick="go('profile')"><span class="ib"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-4 12-4 14 0"/></svg></span>Profile</button>
+</nav>
+</div>
+<div class="toast" id="toast">↻ Refreshed — queue up to date</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const VIEWS=["home","history","news","profile"];
+function go(v){if(!VIEWS.includes(v))v="home";
+  VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
+  $$(".nav button").forEach(t=>t.setAttribute("aria-selected",String(t.dataset.v===v)));
+  const dock=$("#ctrldock");dock.classList.toggle("on",v==="home");
+  if(v!=="home")dock.classList.remove("open");
+  if(location.hash.slice(1)!==v)history.replaceState(null,"",v==="home"?"#":"#"+v);
+  window.scrollTo({top:0});
+}
+window.go=go;
+window.sub=(w,b)=>{$$("#v-home .seg button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));$("#s-events").style.display=w==="events"?"":"none";$("#s-updates").style.display=w==="updates"?"":"none";};
+window.hsub=(w,b)=>{$$("#v-history .seg button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));$("#h-history").style.display=w==="history"?"":"none";$("#h-analytics").style.display=w==="analytics"?"":"none";};
+window.nsub=(w,b)=>{$$("#v-news .seg button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));
+  $$("#newslist .narticle").forEach(a=>{const r=a.dataset.r;a.classList.toggle("hidden",!(w==="all"||(w==="new"&&r==="new")||(w==="read"&&r==="read")))});};
+window.markRead=()=>{$$("#newslist .narticle").forEach(a=>{a.classList.remove("unread");a.dataset.r="read"})};
+$(".refresh").onclick=()=>{const t=$("#toast");t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
+
+// history day strip (Dec 2026: 1=Tue ... 7=Mon)
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const ds=$("#daystrip");
+for(let d=1;d<=12;d++){const wd=DOW[new Date(2026,11,d).getDay()];const sel=d===7;
+  const el=document.createElement("div");el.className="daychip"+(sel?" sel":"");
+  el.innerHTML=`<div class="wd">${wd}</div><div class="dd">${d}</div><div class="mk"></div>`;ds.appendChild(el);}
+setTimeout(()=>{const s=ds.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"center"})},60);
+
+// analytics calendar (Dec 2026 starts Tue)
+const cal=$("#cal");
+["","Mon","Tue","Wed","Thu","Fri","Sun".replace("Sun","Sat"),"Sun"].forEach((w,i)=>{const c=document.createElement("div");c.className="wh";c.textContent=w;cal.appendChild(c);});
+// fix header order Mon..Sun
+cal.innerHTML="";["","Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(w=>{const c=document.createElement("div");c.className="wh";c.textContent=w;cal.appendChild(c);});
+let day=1;const firstCol=(new Date(2026,11,1).getDay()+6)%7; // Mon=0
+for(let week=0;week<5;week++){const wn=document.createElement("div");wn.className="wn";wn.textContent=week+1;cal.appendChild(wn);
+  for(let col=0;col<7;col++){const c=document.createElement("div");
+    if((week===0&&col<firstCol)||day>31){c.className="cell empty";}else{c.className="cell";c.textContent=day;day++;}
+    cal.appendChild(c);} }
+
+// ---- real, scannable QR ----
+// token format matches the live KopaWii app:  MYKOPA:CLEARANCE:<uuid>:<number>
+const uuid=()=> (crypto.randomUUID?crypto.randomUUID():
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);}));
+let replicaUUID=uuid();      // a stable id for the replica token
+let realToken=null;          // set once the user loads their actual QR
+function currentToken(){ return realToken || ("MYKOPA:CLEARANCE:"+replicaUUID+":"+num); }
+function drawQR(){ const box=$("#qr"); box.innerHTML="";
+  if(window.QRCode){
+    new QRCode(box,{text:currentToken(),width:220,height:220,colorDark:"#0A110D",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});
+  }else{
+    box.innerHTML='<div style="color:#0A110D;font:600 12px/1.4 Inter;text-align:center;padding:14px;word-break:break-all">QR engine offline.<br>Token:<br>'+currentToken()+'</div>';
+  } }
+
+// queue number (1–50) stepper + full-calendar date picker
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MOF=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const fmt=d=>WD[d.getDay()]+", "+d.getDate()+" "+MO[d.getMonth()];
+const today=new Date();today.setHours(0,0,0,0);
+const TOTAL=50;
+let num=12;
+let selDate=new Date(today);            // selected date, starts on the real current date
+function apply(){const date=fmt(selDate);
+  $("#numVal").textContent="#"+num;
+  $("#dateVal").textContent=date;
+  $("#datePill").innerHTML="📅 "+date;
+  $("#evDate").textContent=date;
+  $("#upDate").textContent=date+" • Eti-Osa 1 Local Government";
+  $("#qLabel").textContent="Checked in · Queue #"+num;
+  $("#qNum").textContent="#"+num;
+  $("#calledNum").textContent="#"+num;
+  const you=$("#youMark");you.textContent="You · "+num;you.style.left=(num/TOTAL*100)+"%";
+  $("#fillBar").style.width=(num/TOTAL*100)+"%";
+  $("#totEnd").textContent=TOTAL;
+  $("#nowCalling").textContent="Now calling 1 to "+num;
+  $("#checkNum").textContent="Number "+num+", on time";
+  drawQR();
+}
+$("#numDown").onclick=()=>{num=Math.max(1,num-1);apply()};
+$("#numUp").onclick=()=>{num=Math.min(50,num+1);apply()};
+
+// floating control menu toggle
+const dock=$("#ctrldock"),fab=$("#ctrlFab");
+fab.onclick=()=>{const open=dock.classList.toggle("open");fab.setAttribute("aria-expanded",String(open));};
+document.addEventListener("click",e=>{if(dock.classList.contains("open")&&!dock.contains(e.target)&&pop.hidden)dock.classList.remove("open");});
+
+// editable identity + event details
+let D={name:"Ashara",state:"LA/26B/21239",monthYear:"December 2026",ctype:"Monthly Clearance 26B2"};
+$("#iName").value=D.name;$("#iState").value=D.state;$("#iMonth").value=D.monthYear;$("#iType").value=D.ctype;
+function details(){
+  const nm=D.name.trim()||"Corps member";
+  const code=D.state.trim()||"—";
+  const title=((D.monthYear.trim()+" "+D.ctype.trim()).trim())||"Clearance";
+  $("#hName").textContent=nm;
+  $("#hState").textContent="State code: "+code;
+  $("#evTitle").textContent=title;
+  $("#upTitle").textContent=title.toUpperCase();
+}
+$("#iName").oninput=e=>{D.name=e.target.value;details()};
+$("#iState").oninput=e=>{D.state=e.target.value;details()};
+$("#iMonth").oninput=e=>{D.monthYear=e.target.value;details()};
+$("#iType").oninput=e=>{D.ctype=e.target.value;details()};
+details();
+
+// ---- load the user's REAL KopaWii QR (scan or upload) ----
+const status=$("#qrStatus");
+const TOKEN_RE=/^MYKOPA:CLEARANCE:([0-9a-fA-F-]{8,}):(\d+)\b/;
+function setStatus(msg,cls){status.textContent=msg;status.className="qrstatus"+(cls?" "+cls:"");}
+function acceptToken(raw){
+  const t=(raw||"").trim();
+  const m=t.match(TOKEN_RE);
+  if(!m){setStatus("That QR isn't a KopaWii clearance pass (expected MYKOPA:CLEARANCE:…). Try again.","err");return false;}
+  realToken=t;                           // use the exact decoded string — excos scan this
+  num=Math.max(1,Math.min(999,parseInt(m[2],10)||num));
+  const id=m[1];
+  apply();
+  setStatus("Loaded your real pass · ID "+id.slice(0,8)+"… · #"+num+". Excos can now scan this to sign you out.","ok");
+  $("#qrReset").hidden=false;
+  $("#qrhint").textContent="Your real clearance pass — show it to the exco who checks you out";
+  return true;
+}
+$("#qrReset").onclick=()=>{realToken=null;$("#qrReset").hidden=true;apply();
+  setStatus("Back to a replica token. Scan or upload your real KopaWii QR to load your actual pass.");
+  $("#qrhint").textContent="Show this QR code to the exco who checks you out";};
+
+// decode a QR out of an <img>/<canvas>/<video> frame via jsQR
+function decodeFrom(source,w,h){
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  const cx=cv.getContext("2d",{willReadFrequently:true});cx.drawImage(source,0,0,w,h);
+  const img=cx.getImageData(0,0,w,h);
+  const r=window.jsQR?jsQR(img.data,w,h):null;
+  return r&&r.data?r.data:null;
+}
+
+// --- upload an image of the QR ---
+$("#scanFile").onclick=()=>$("#qrFile").click();
+$("#qrFile").onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  const im=new Image();im.onload=()=>{const data=decodeFrom(im,im.naturalWidth,im.naturalHeight);
+    if(data)acceptToken(data);else setStatus("Couldn't read a QR in that image. Use a clear, straight photo or screenshot.","err");
+    URL.revokeObjectURL(im.src);};
+  im.onerror=()=>setStatus("Couldn't open that image.","err");
+  im.src=URL.createObjectURL(f);e.target.value="";};
+
+// --- live camera scan ---
+const scanpop=$("#scanpop"),vid=$("#scanVid");let stream=null,scanRAF=0;
+async function startCam(){
+  setStatus("");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    setStatus("Camera isn't available here — use Upload instead.","err");return;}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    vid.srcObject=stream;await vid.play();
+    scanpop.classList.add("on");tick();
+  }catch(err){
+    setStatus("Couldn't open the camera (permission or iframe blocked it). Use Upload instead.","err");
+    stopCam();}
+}
+function tick(){
+  if(!stream)return;
+  if(vid.readyState===vid.HAVE_ENOUGH_DATA){
+    const data=decodeFrom(vid,vid.videoWidth,vid.videoHeight);
+    if(data){const ok=acceptToken(data);stopCam();
+      if(!ok)setStatus("Scanned a QR, but it isn't a KopaWii pass. Try again or Upload.","err");return;}
+  }
+  scanRAF=requestAnimationFrame(tick);
+}
+function stopCam(){cancelAnimationFrame(scanRAF);scanpop.classList.remove("on");
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}vid.srcObject=null;}
+$("#scanCam").onclick=startCam;
+$("#scanClose").onclick=stopCam;
+
+// ---- calendar popup ----
+const pop=$("#calpop");
+let viewY=selDate.getFullYear(), viewM=selDate.getMonth();   // month shown in the grid
+const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+function buildCal(){
+  $("#calTitle").textContent=MOF[viewM]+" "+viewY;
+  const g=$("#calGrid");g.innerHTML="";
+  ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(w=>{const h=document.createElement("div");h.className="wh";h.textContent=w;g.appendChild(h);});
+  const first=(new Date(viewY,viewM,1).getDay()+6)%7;      // Mon=0
+  const dim=new Date(viewY,viewM+1,0).getDate();
+  for(let i=0;i<first;i++){const e=document.createElement("div");e.className="d empty";g.appendChild(e);}
+  for(let d=1;d<=dim;d++){const c=document.createElement("div");c.className="d";c.textContent=d;
+    const cur=new Date(viewY,viewM,d);
+    if(sameDay(cur,today))c.classList.add("today");
+    if(sameDay(cur,selDate))c.classList.add("sel");
+    c.onclick=()=>{selDate=cur;apply();closeCal();};
+    g.appendChild(c);} }
+function openCal(){viewY=selDate.getFullYear();viewM=selDate.getMonth();buildCal();pop.hidden=false;}
+function closeCal(){pop.hidden=true;}
+$("#dateBtn").onclick=openCal;
+$("#calPrev").onclick=()=>{viewM--;if(viewM<0){viewM=11;viewY--;}buildCal();};
+$("#calNext").onclick=()=>{viewM++;if(viewM>11){viewM=0;viewY++;}buildCal();};
+$("#calToday").onclick=()=>{selDate=new Date(today);apply();closeCal();};
+$("#calClose").onclick=closeCal;
+pop.onclick=e=>{if(e.target===pop)closeCal();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden)closeCal();});
+apply();
+
+go(location.hash.slice(1)||"home");
+window.addEventListener("hashchange",()=>go(location.hash.slice(1)||"home"));
+}
+</script>
+</body>
+</html>
