@@ -357,12 +357,12 @@ main{flex:1;padding:22px 20px 120px}
     </div>
 
     <div id="h-history">
-      <div class="mnav"><button aria-label="Previous month">‹</button><div class="mt"><h2>December 2026</h2></div><button aria-label="Next month">›</button></div>
+      <div class="mnav"><button aria-label="Previous month">‹</button><div class="mt"><h2 id="hMonthNav">December 2026</h2></div><button aria-label="Next month">›</button></div>
       <p class="mrec">1 record</p>
       <div class="dm"><div class="wrap"><button aria-selected="true">Day</button><button aria-selected="false">Month</button></div></div>
       <div class="daystrip" id="daystrip"></div>
       <div class="reccard">
-        <div class="rc"><h3>December 2026 Monthly Clearance 26B2</h3><p class="rs">Mon, 7 Dec • 6:28 AM • #97</p></div>
+        <div class="rc"><h3 id="hRecTitle">December 2026 Monthly Clearance 26B2</h3><p class="rs" id="hRecSub">Mon, 7 Dec • 6:28 AM • #97</p></div>
         <span class="statustag"><span class="sq"></span>PENDING<br>CLEARANCE</span>
       </div>
     </div>
@@ -375,7 +375,7 @@ main{flex:1;padding:22px 20px 120px}
         <div><div class="n">0</div><div class="lab"><span class="d" style="background:var(--amber)"></span>Revoked</div><div class="pct">0%</div></div>
       </div>
       <div class="divider"></div>
-      <div class="cal-h"><h2>December 2026</h2><p>Days with a cleared record</p></div>
+      <div class="cal-h"><h2 id="hCalMonth">December 2026</h2><p>Days with a cleared record</p></div>
       <div class="cal" id="cal"></div>
     </div>
   </section>
@@ -578,6 +578,7 @@ function apply(){const date=fmt(selDate);
   $("#totEnd").textContent=TOTAL;
   $("#nowCalling").textContent="Now calling 1 to "+num;
   $("#checkNum").textContent="Number "+num+", on time";
+  $("#hRecSub").textContent=date+" • 6:28 AM • #"+num;
   drawQR();
 }
 $("#numDown").onclick=()=>{num=Math.max(1,num-1);apply()};
@@ -599,6 +600,10 @@ function details(){
   $("#hState").textContent="State code: "+code;
   $("#evTitle").textContent=title;
   $("#upTitle").textContent=title.toUpperCase();
+  const my=D.monthYear.trim()||"This month";
+  $("#hRecTitle").textContent=title;
+  $("#hMonthNav").textContent=my;
+  $("#hCalMonth").textContent=my;
 }
 $("#iName").oninput=e=>{D.name=e.target.value;details()};
 $("#iState").oninput=e=>{D.state=e.target.value;details()};
